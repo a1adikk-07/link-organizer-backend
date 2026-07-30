@@ -7,6 +7,7 @@ import * as authServices from "../services/authServices.js";
 import ctrlWrapper from "../decorators/ctrlWrapper.js";
 
 import HttpError from "../helpers/HttpError.js";
+import { token } from "morgan";
 
 const { JWT_SECRET } = process.env;
 
@@ -91,6 +92,7 @@ const signout = async (req, res) => {
 
   
 };
+
 
 export default {
   signup: ctrlWrapper(signup),
