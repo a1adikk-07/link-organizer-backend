@@ -1,6 +1,9 @@
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 
 import jwt from "jsonwebtoken";
+
+import { verifyGoogleToken } from "../services/googleAuthService.js";
 
 import * as authServices from "../services/authServices.js";
 
@@ -70,6 +73,60 @@ const singin = async (req, res) => {
   });
 };
 
+const googleAuth = async (req, res) => {
+  const { credential } = req.body;
+
+  if (!credential) {
+    throw HttpError(400, "Google credential is required");
+  }
+
+  let googleUser;
+
+  try {
+    googleUser = await verifyGoogleToken(credential);
+  } catch (error) {
+    throw HttpError(401, "Google authentication failed");
+  }
+
+  let user = await authServices.findUser({
+    email: googleUser.email,
+  });
+
+  if (!user) {
+    // Генерируем случайный пароль, чтобы сохранить
+    // совместимость с текущей схемой User.
+    const randomPassword = crypto.randomBytes(32).toString("hex");
+    const hashPassword = await bcrypt.hash(randomPassword, 10);
+
+    user = await authServices.signup({
+      username: googleUser.username,
+      email: googleUser.email,
+      password: hashPassword,
+    });
+  }
+
+  const { _id: id, username, email } = user;
+
+  const token = jwt.sign(
+    { id },
+    JWT_SECRET,
+    { expiresIn: "12h" }
+  );
+
+  await authServices.updateUser(
+    { _id: id },
+    { token }
+  );
+
+  res.json({
+    token,
+    user: {
+      username,
+      email,
+    },
+  });
+};
+
 const getCurrent = async (req, res) => {
   const { username, email } = req.user;
 
@@ -97,6 +154,7 @@ const signout = async (req, res) => {
 export default {
   signup: ctrlWrapper(signup),
   singin: ctrlWrapper(singin),
+  googleAuth: ctrlWrapper(googleAuth),
   getCurrent: ctrlWrapper(getCurrent),
   signout: ctrlWrapper(signout),
 };

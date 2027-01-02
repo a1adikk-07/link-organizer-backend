@@ -22,6 +22,11 @@ authRouter.post(
   authControllers.singin
 );
 
+authRouter.post(
+  "/google",
+  authControllers.googleAuth
+);
+
 authRouter.get("/current", authenticate, authControllers.getCurrent);
 
 authRouter.post("/signout", authenticate, authControllers.signout);
